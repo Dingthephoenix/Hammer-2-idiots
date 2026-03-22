@@ -1,0 +1,1135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>田园打地鼠 · 双头像</title>
+  <style>
+    /*
+     * 图片替换说明（与 index.html 同目录）：
+     * 1) 两张头像：默认 avatar1.png、avatar2.png，可在下方 script 里改 AVATAR_A / AVATAR_B。
+     * 2) 击中锤子：默认内置常规「羊角锤」矢量（透明底）。若要用 PNG，设 HAMMER_USE_IMAGE_PNG = true 并放 hammer.png。
+     * 3) 可选全屏背景：把 :root 里 --scene-bg-image 改为 url("./bg.jpg");
+     * Windows 请开启「显示扩展名」，避免 avatar1.png 实际是 avatar1.png.png。
+     */
+    :root {
+      --avatar-size: 68%;
+      --scene-bg-image: none;
+      --hud-pad-top: max(12px, env(safe-area-inset-top));
+      --footer-pad-bottom: max(14px, env(safe-area-inset-bottom));
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      height: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+        Arial, "Noto Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: #1f2937;
+      overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .game-root {
+      position: relative;
+      box-sizing: border-box;
+      min-height: 100vh;
+      min-height: 100dvh;
+      height: 100vh;
+      height: 100dvh;
+      max-height: 100vh;
+      max-height: 100dvh;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-columns: 1fr;
+      padding: 0 12px var(--footer-pad-bottom);
+      gap: 6px;
+      background-color: #87ceeb;
+      background-image: var(--scene-bg-image),
+        radial-gradient(ellipse 120% 80% at 50% -10%, rgba(255, 255, 255, 0.35) 0%, transparent 55%),
+        radial-gradient(ellipse 80% 40% at 20% 100%, rgba(0, 80, 0, 0.12) 0%, transparent 50%),
+        radial-gradient(ellipse 70% 35% at 85% 95%, rgba(0, 60, 0, 0.1) 0%, transparent 45%),
+        linear-gradient(180deg, #6bb8ff 0%, #8fd4ff 22%, #a8e063 48%, #56ab2f 72%, #2d6a1f 100%);
+      background-size: cover, auto, auto, auto, auto;
+      background-position: center, center, center, center, center;
+      background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+    }
+
+    .hud {
+      position: relative;
+      padding: var(--hud-pad-top) 0 4px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 8px;
+      z-index: 20;
+    }
+
+    .hud > * {
+      pointer-events: auto;
+    }
+
+    .hud-spacer {
+      min-width: 0;
+    }
+
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .timer-badge {
+      flex-shrink: 0;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+      box-shadow: 0 4px 0 #1e40af, 0 6px 12px rgba(0, 0, 0, 0.2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .timer-badge #time {
+      font-size: 18px;
+    }
+
+    .timer-badge small {
+      font-size: 10px;
+      font-weight: 700;
+      opacity: 0.95;
+    }
+
+    .timer-bar {
+      flex: 1;
+      height: 18px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.18);
+      border: 2px solid rgba(255, 255, 255, 0.55);
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.15);
+      overflow: hidden;
+      padding: 2px;
+    }
+
+    .timer-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #fde047, #eab308);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset;
+      transition: width 0.35s linear;
+    }
+
+    .score-pill {
+      position: relative;
+      left: auto;
+      top: auto;
+      transform: none;
+      justify-self: center;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 18px 8px 12px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+      color: #fff;
+      font-size: 20px;
+      font-weight: 800;
+      backdrop-filter: blur(4px);
+    }
+
+    .coin-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #fef9c3, #facc15 45%, #ca8a04 100%);
+      border: 2px solid #b45309;
+      box-shadow: 0 2px 0 #92400e, inset 0 -2px 4px rgba(0, 0, 0, 0.15);
+    }
+
+    .game-board {
+      min-height: 0;
+      min-width: 0;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      gap: clamp(6px, 2vw, 14px);
+      padding: 6px 4px 10px;
+      align-content: stretch;
+      justify-items: stretch;
+      overflow: hidden;
+    }
+
+    .hole {
+      position: relative;
+      border: none;
+      padding: 0;
+      margin: 0;
+      cursor: pointer;
+      touch-action: manipulation;
+      background: transparent;
+      overflow: visible;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      min-height: 0;
+      width: 100%;
+      height: 100%;
+      user-select: none;
+    }
+
+    /* 正圆土坑：在格子内取最大内接圆 */
+    .hole-mound {
+      position: relative;
+      flex: 0 0 auto;
+      width: min(92%, 36vmin);
+      max-width: 100%;
+      max-height: 100%;
+      aspect-ratio: 1 / 1;
+    }
+
+    .hole-visual {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 50% 38%, #1f120a 0%, #3d2618 28%, #120a06 62%),
+        radial-gradient(circle at 50% 55%, #d4a574 0%, #9a6b3a 42%, #6b4423 100%);
+      box-shadow:
+        0 0 0 2px rgba(139, 90, 43, 0.9),
+        0 0 0 5px #c49a6c,
+        0 5px 0 rgba(62, 39, 18, 0.55),
+        0 10px 14px rgba(0, 0, 0, 0.22),
+        inset 0 -10px 18px rgba(0, 0, 0, 0.45),
+        inset 0 6px 12px rgba(255, 255, 255, 0.14);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .hole-visual::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -46%);
+      width: 54%;
+      height: 54%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 32%, #4a3220 0%, #1a0f08 72%);
+      box-shadow:
+        inset 0 4px 10px rgba(0, 0, 0, 0.65),
+        inset 0 -2px 6px rgba(255, 255, 255, 0.06);
+    }
+
+    .mole {
+      position: absolute;
+      left: 50%;
+      bottom: 6%;
+      transform: translateX(-50%) translateY(115%) scale(0.88);
+      z-index: 1;
+      width: var(--avatar-size);
+      height: var(--avatar-size);
+      max-width: 78%;
+      max-height: 78%;
+      object-fit: cover;
+      object-position: center;
+      border-radius: 50%;
+      border: 3px solid #fff;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+      opacity: 0;
+      transition: transform 0.22s cubic-bezier(0.34, 1.3, 0.64, 1), opacity 0.2s ease;
+      pointer-events: none;
+    }
+
+    .hole.up .mole {
+      transform: translateX(-50%) translateY(-18%) scale(1);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .hole.hit .mole {
+      animation: mole-burst 0.16s ease-out forwards;
+    }
+
+    .boom {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .shockwave {
+      position: absolute;
+      left: 50%;
+      top: 46%;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.9);
+      transform: translate(-50%, -50%) scale(0.2);
+      animation: shockwave 0.45s ease-out forwards;
+      box-shadow: 0 0 0 4px rgba(251, 113, 133, 0.25);
+    }
+
+    .flash {
+      position: absolute;
+      left: 50%;
+      top: 46%;
+      width: 84%;
+      height: 84%;
+      border-radius: 50%;
+      transform: translate(-50%, -50%) scale(0.4);
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(251, 113, 133, 0.55) 45%, rgba(251, 113, 133, 0) 75%);
+      animation: flash-pop 0.3s ease-out forwards;
+      filter: blur(0.5px);
+    }
+
+    .particle {
+      position: absolute;
+      left: var(--x);
+      top: var(--y);
+      width: var(--size);
+      height: var(--size);
+      border-radius: 50%;
+      background: var(--color);
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.7);
+      transform: translate(-50%, -50%);
+      animation: explode var(--dur) cubic-bezier(0.16, 0.84, 0.25, 1) forwards;
+    }
+
+    .shards {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .shard {
+      position: absolute;
+      width: 50%;
+      height: 50%;
+      background-image: var(--avatar);
+      background-size: 200% 200%;
+      background-repeat: no-repeat;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.22);
+      animation: shard-fly 0.5s cubic-bezier(0.12, 0.76, 0.3, 1) forwards;
+    }
+
+    .shard-0 {
+      left: 0;
+      top: 0;
+      border-top-left-radius: 100% 100%;
+      background-position: 0% 0%;
+    }
+
+    .shard-1 {
+      left: 50%;
+      top: 0;
+      border-top-right-radius: 100% 100%;
+      background-position: 100% 0%;
+    }
+
+    .shard-2 {
+      left: 0;
+      top: 50%;
+      border-bottom-left-radius: 100% 100%;
+      background-position: 0% 100%;
+    }
+
+    .shard-3 {
+      left: 50%;
+      top: 50%;
+      border-bottom-right-radius: 100% 100%;
+      background-position: 100% 100%;
+    }
+
+    /* 击中时：默认常规羊角锤侧视图（木柄 + 金属头 + 平头敲击面 + 羊角，透明矢量） */
+    .hammer-hit {
+      position: absolute;
+      left: 50%;
+      top: -14%;
+      width: min(112px, 42vmin);
+      height: min(112px, 42vmin);
+      transform: translateX(-50%);
+      z-index: 12;
+      pointer-events: none;
+      background: transparent;
+    }
+
+    .hammer-hit--mallet {
+      width: min(120px, 44vmin);
+      height: min(150px, 52vmin);
+      top: -22%;
+    }
+
+    .hammer-hit--mallet .hammer-mallet-svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      transform-origin: 58% 92%;
+      animation: hammer-mallet-swing 0.46s cubic-bezier(0.22, 0.92, 0.32, 1) forwards;
+      filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.32));
+    }
+
+    .hammer-img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: center;
+      background: transparent !important;
+      mix-blend-mode: normal;
+      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.38));
+      transform-origin: 78% 86%;
+      animation: hammer-img-swing 0.42s cubic-bezier(0.25, 0.92, 0.32, 1) forwards;
+      -webkit-user-drag: none;
+    }
+
+    /* 抠图失败时：原图 + 滤色融黑底；filter 需含 drop-shadow，否则会覆盖掉上面的投影 */
+    .hammer-img.hammer-img--screen {
+      mix-blend-mode: screen;
+      filter: brightness(0.98) contrast(1.06) saturate(1.05) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.38));
+    }
+
+    .float-score {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      transform: translate(-50%, 0);
+      z-index: 7;
+      font-size: 22px;
+      font-weight: 900;
+      color: #facc15;
+      text-shadow: 0 2px 0 #b45309, 0 0 8px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+      animation: float-up 0.65s ease-out forwards;
+    }
+
+    .screen-shake {
+      animation: screen-shake 0.28s linear;
+    }
+
+    .footer {
+      padding-top: 2px;
+      padding-bottom: 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: stretch;
+      z-index: 25;
+    }
+
+    #startBtn {
+      border: none;
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 18px;
+      font-weight: 800;
+      color: #422006;
+      cursor: pointer;
+      touch-action: manipulation;
+      background: linear-gradient(180deg, #fde047, #eab308);
+      box-shadow: 0 5px 0 #ca8a04, 0 8px 16px rgba(0, 0, 0, 0.2);
+    }
+
+    #startBtn:active {
+      transform: translateY(2px);
+      box-shadow: 0 3px 0 #ca8a04, 0 4px 10px rgba(0, 0, 0, 0.18);
+    }
+
+    #startBtn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .tip {
+      text-align: center;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.92);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+      margin: 0;
+      line-height: 1.45;
+    }
+
+    @keyframes mole-burst {
+      0% {
+        transform: translateX(-50%) translateY(-18%) scale(1) rotate(0deg);
+        opacity: 1;
+        filter: brightness(1);
+      }
+      100% {
+        transform: translateX(-50%) translateY(-28%) scale(0.82) rotate(8deg);
+        opacity: 0;
+        filter: brightness(1.5);
+      }
+    }
+
+    @keyframes shard-fly {
+      0% {
+        transform: translate(0, 0) rotate(0deg) scale(1);
+        opacity: 1;
+        filter: brightness(1.15);
+      }
+      100% {
+        transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0.68);
+        opacity: 0;
+        filter: brightness(1.35);
+      }
+    }
+
+    @keyframes shockwave {
+      0% {
+        transform: translate(-50%, -50%) scale(0.2);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(-50%, -50%) scale(3.1);
+        opacity: 0;
+      }
+    }
+
+    @keyframes flash-pop {
+      0% {
+        transform: translate(-50%, -50%) scale(0.4);
+        opacity: 0.9;
+      }
+      100% {
+        transform: translate(-50%, -50%) scale(1.6);
+        opacity: 0;
+      }
+    }
+
+    @keyframes explode {
+      0% {
+        transform: translate(-50%, -50%) scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.15);
+        opacity: 0;
+      }
+    }
+
+    @keyframes hammer-img-swing {
+      0% {
+        transform: rotate(-118deg) scale(0.38);
+        opacity: 0;
+      }
+      12% {
+        opacity: 1;
+      }
+      46% {
+        transform: rotate(6deg) scale(1.08);
+        opacity: 1;
+      }
+      68% {
+        transform: rotate(-4deg) scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: rotate(4deg) scale(0.92);
+        opacity: 0;
+      }
+    }
+
+    /* 常规锤：以握柄为轴从上方抡下 */
+    @keyframes hammer-mallet-swing {
+      0% {
+        transform: rotate(-98deg) scale(0.42);
+        opacity: 0;
+      }
+      14% {
+        opacity: 1;
+      }
+      48% {
+        transform: rotate(14deg) scale(1.05);
+        opacity: 1;
+      }
+      68% {
+        transform: rotate(-2deg) scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: rotate(8deg) scale(0.95);
+        opacity: 0;
+      }
+    }
+
+    @keyframes float-up {
+      0% {
+        transform: translate(-50%, 6px) scale(0.85);
+        opacity: 0;
+      }
+      25% {
+        opacity: 1;
+      }
+      100% {
+        transform: translate(-50%, -36px) scale(1.1);
+        opacity: 0;
+      }
+    }
+
+    @keyframes screen-shake {
+      0% { transform: translate(0, 0) rotate(0deg); }
+      20% { transform: translate(-2px, 2px) rotate(-0.7deg); }
+      40% { transform: translate(3px, -2px) rotate(0.8deg); }
+      60% { transform: translate(-3px, -1px) rotate(-0.8deg); }
+      80% { transform: translate(2px, 2px) rotate(0.6deg); }
+      100% { transform: translate(0, 0) rotate(0deg); }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-root" id="gameRoot">
+    <header class="hud" aria-label="游戏信息">
+      <div class="hud-left">
+        <div class="timer-badge" aria-live="polite">
+          <span id="time">30</span>
+          <small>秒</small>
+        </div>
+        <div class="timer-bar" aria-hidden="true">
+          <div class="timer-fill" id="timerFill"></div>
+        </div>
+      </div>
+      <div class="score-pill" aria-live="polite">
+        <span class="coin-icon" aria-hidden="true"></span>
+        <span id="score">0</span>
+      </div>
+      <div class="hud-spacer" aria-hidden="true"></div>
+    </header>
+
+    <section class="game-board" id="board" aria-label="游戏网格"></section>
+
+    <footer class="footer">
+      <button id="startBtn" type="button">开始游戏</button>
+      <p class="tip" id="tip">加载头像中…</p>
+    </footer>
+  </div>
+
+  <script>
+    const AVATAR_A = "./avatar1.png";
+    const AVATAR_B = "./avatar2.png";
+    const HAMMER_SRC = "./hammer.png";
+    /** false = 内置常规羊角锤矢量；true = 使用 hammer.png */
+    const HAMMER_USE_IMAGE_PNG = false;
+
+    const GRID_COUNT = 9;
+    const GAME_DURATION = 30;
+    const MOLE_MIN_MS = 450;
+    const MOLE_MAX_MS = 900;
+    const NEXT_POP_MIN_MS = 280;
+    const NEXT_POP_MAX_MS = 650;
+
+    const board = document.getElementById("board");
+    const tipEl = document.getElementById("tip");
+    const scoreEl = document.getElementById("score");
+    const timeEl = document.getElementById("time");
+    const timerFillEl = document.getElementById("timerFill");
+    const startBtn = document.getElementById("startBtn");
+    const gameRoot = document.getElementById("gameRoot");
+
+    let holes = [];
+    let score = 0;
+    let timeLeft = GAME_DURATION;
+    let currentUpIndex = -1;
+    let gameRunning = false;
+    let countdownTimer = null;
+    let moleHideTimer = null;
+    let nextMoleTimer = null;
+    let loadedAvatarA = "";
+    let loadedAvatarB = "";
+    let avatarAOk = false;
+    let avatarBOk = false;
+    let hammerDisplaySrc = HAMMER_SRC;
+    let hammerCanvasOk = false;
+
+    /**
+     * 只去掉「接近纯黑」的像素（看 max(R,G,B)），避免把锤头深灰/阴影整片抠没。
+     * 抠完若剩余不透明像素太少则视为失败，交给 screen 回退。
+     */
+    function knockOutBlackToDataUrl(src) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const w = img.naturalWidth;
+            const h = img.naturalHeight;
+            if (!w || !h) {
+              resolve(null);
+              return;
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d", { willReadFrequently: true });
+            ctx.drawImage(img, 0, 0);
+            const imageData = ctx.getImageData(0, 0, w, h);
+            const d = imageData.data;
+            const maxThr = 28;
+            for (let i = 0; i < d.length; i += 4) {
+              const r = d[i];
+              const g = d[i + 1];
+              const b = d[i + 2];
+              const mx = Math.max(r, g, b);
+              if (mx < maxThr) {
+                d[i + 3] = 0;
+              }
+            }
+            let opaque = 0;
+            const total = w * h;
+            for (let i = 0; i < d.length; i += 4) {
+              if (d[i + 3] > 32) opaque++;
+            }
+            if (opaque < total * 0.02) {
+              resolve(null);
+              return;
+            }
+            ctx.putImageData(imageData, 0, 0);
+            resolve(canvas.toDataURL("image/png"));
+          } catch (err) {
+            resolve(null);
+          }
+        };
+        img.onerror = () => resolve(null);
+        img.src = src;
+      });
+    }
+
+    async function preprocessHammer() {
+      const candidates = [
+        HAMMER_SRC,
+        HAMMER_SRC.replace(/^\.\//, ""),
+        new URL(HAMMER_SRC.replace(/^\.\//, ""), location.href).href
+      ];
+      for (const url of candidates) {
+        const dataUrl = await knockOutBlackToDataUrl(url);
+        if (dataUrl) {
+          hammerDisplaySrc = dataUrl;
+          hammerCanvasOk = true;
+          return;
+        }
+      }
+      hammerCanvasOk = false;
+      hammerDisplaySrc = HAMMER_SRC;
+    }
+
+    function placeholderDataUri(label) {
+      const t = encodeURIComponent(label);
+      return (
+        "data:image/svg+xml;utf8," +
+        encodeURIComponent(
+          "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'>" +
+            "<rect width='100%' height='100%' fill='%23bfdbfe'/>" +
+            "<text x='50%' y='52%' text-anchor='middle' fill='%231e3a8a' font-size='14' font-family='Arial'>" +
+            t +
+            "</text>" +
+          "</svg>"
+        )
+      );
+    }
+
+    function randomInRange(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function clearGameTimers() {
+      clearInterval(countdownTimer);
+      clearTimeout(moleHideTimer);
+      clearTimeout(nextMoleTimer);
+      countdownTimer = null;
+      moleHideTimer = null;
+      nextMoleTimer = null;
+    }
+
+    function updateTimerBar() {
+      const pct = Math.max(0, Math.min(100, (timeLeft / GAME_DURATION) * 100));
+      timerFillEl.style.width = pct + "%";
+    }
+
+    function setMoleDown() {
+      if (currentUpIndex >= 0) {
+        holes[currentUpIndex].classList.remove("up");
+      }
+      currentUpIndex = -1;
+    }
+
+    function pickRandomAvatarSrc() {
+      if (avatarAOk && avatarBOk) {
+        return Math.random() < 0.5 ? loadedAvatarA : loadedAvatarB;
+      }
+      if (avatarAOk) return loadedAvatarA;
+      if (avatarBOk) return loadedAvatarB;
+      return loadedAvatarA || loadedAvatarB;
+    }
+
+    function showRandomMole() {
+      if (!gameRunning) return;
+
+      setMoleDown();
+
+      const index = randomInRange(0, holes.length - 1);
+      currentUpIndex = index;
+      const hole = holes[index];
+      const img = hole.querySelector(".mole");
+      img.src = pickRandomAvatarSrc();
+      hole.classList.add("up");
+
+      moleHideTimer = setTimeout(() => {
+        setMoleDown();
+        if (!gameRunning) return;
+        nextMoleTimer = setTimeout(showRandomMole, randomInRange(NEXT_POP_MIN_MS, NEXT_POP_MAX_MS));
+      }, randomInRange(MOLE_MIN_MS, MOLE_MAX_MS));
+    }
+
+    function updateScore(value) {
+      score = value;
+      scoreEl.textContent = score;
+    }
+
+    function updateTime(value) {
+      timeLeft = value;
+      timeEl.textContent = timeLeft;
+      updateTimerBar();
+    }
+
+    function endGame() {
+      gameRunning = false;
+      clearGameTimers();
+      setMoleDown();
+      startBtn.disabled = false;
+      startBtn.textContent = "再来一局";
+      alert("时间到！你的得分是：" + score);
+    }
+
+    function startGame() {
+      clearGameTimers();
+      gameRunning = true;
+      startBtn.disabled = true;
+      startBtn.textContent = "游戏中…";
+      updateScore(0);
+      updateTime(GAME_DURATION);
+      setMoleDown();
+
+      countdownTimer = setInterval(() => {
+        updateTime(timeLeft - 1);
+        if (timeLeft <= 0) {
+          endGame();
+        }
+      }, 1000);
+
+      showRandomMole();
+    }
+
+    function getMound(hole) {
+      return hole.querySelector(".hole-mound");
+    }
+
+    /** 常规羊角锤侧视图：木柄 + 钢头 + 平敲击面 + 分叉羊角 */
+    function buildClassicHammerSvg() {
+      const id = "hm" + Date.now() + "_" + Math.floor(Math.random() * 1e6);
+      return (
+        '<svg class="hammer-mallet-svg" viewBox="0 0 280 300" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        "<defs>" +
+        '<linearGradient id="' +
+        id +
+        '-wood" x1="0%" y1="100%" x2="0%" y2="0%">' +
+        '<stop offset="0%" stop-color="#6b4e16"/>' +
+        '<stop offset="45%" stop-color="#a67c2a"/>' +
+        '<stop offset="100%" stop-color="#deb887"/>' +
+        "</linearGradient>" +
+        '<linearGradient id="' +
+        id +
+        '-steel" x1="0%" y1="0%" x2="100%" y2="0%">' +
+        '<stop offset="0%" stop-color="#4b5563"/>' +
+        '<stop offset="40%" stop-color="#9ca3af"/>' +
+        '<stop offset="100%" stop-color="#374151"/>' +
+        "</linearGradient>" +
+        '<filter id="' +
+        id +
+        '-sh" x="-50%" y="-50%" width="200%" height="200%">' +
+        '<feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#000" flood-opacity="0.35"/>' +
+        "</filter>" +
+        "</defs>" +
+        '<g filter="url(#' +
+        id +
+        '-sh)" transform="translate(142,248) rotate(-50)">' +
+        '<rect x="-12" y="-8" width="24" height="118" rx="7" fill="url(#' +
+        id +
+        '-wood)" stroke="#4a3510" stroke-width="2.2"/>' +
+        '<line x1="0" y1="10" x2="0" y2="95" stroke="#5c4018" stroke-width="1.2" opacity="0.35"/>' +
+        '<rect x="-9" y="-32" width="18" height="28" rx="2" fill="#6b7280" stroke="#374151" stroke-width="1.5"/>' +
+        '<rect x="-102" y="-56" width="100" height="36" rx="5" fill="url(#' +
+        id +
+        '-steel)" stroke="#1f2937" stroke-width="2"/>' +
+        '<rect x="-114" y="-50" width="16" height="28" rx="3" fill="#374151" stroke="#111827" stroke-width="1.5"/>' +
+        '<path d="M -2 -54 L 22 -62 L 26 -44 L 4 -40 Z" fill="#6b7280" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<path d="M -2 -40 L 20 -44 L 18 -26 L 2 -24 Z" fill="#6b7280" stroke="#374151" stroke-width="1.5" stroke-linejoin="round"/>' +
+        "</g>" +
+        "</svg>"
+      );
+    }
+
+    function showHammer(hole) {
+      const mound = getMound(hole);
+      if (!mound) return;
+      const wrap = document.createElement("div");
+      wrap.className = HAMMER_USE_IMAGE_PNG ? "hammer-hit" : "hammer-hit hammer-hit--mallet";
+      wrap.setAttribute("aria-hidden", "true");
+      if (HAMMER_USE_IMAGE_PNG) {
+        const img = document.createElement("img");
+        img.className = "hammer-img" + (hammerCanvasOk ? "" : " hammer-img--screen");
+        img.src = hammerDisplaySrc;
+        img.alt = "";
+        img.draggable = false;
+        img.decoding = "async";
+        wrap.appendChild(img);
+      } else {
+        wrap.innerHTML = buildClassicHammerSvg();
+      }
+      mound.appendChild(wrap);
+      setTimeout(() => wrap.remove(), 500);
+    }
+
+    function showFloatScore(hole) {
+      const mound = getMound(hole);
+      if (!mound) return;
+      const el = document.createElement("div");
+      el.className = "float-score";
+      el.textContent = "+1";
+      mound.appendChild(el);
+      setTimeout(() => el.remove(), 700);
+    }
+
+    function avatarUrlForCss(imgEl) {
+      const raw = imgEl.currentSrc || imgEl.src || "";
+      return "url(" + JSON.stringify(raw) + ")";
+    }
+
+    function createBoard(defaultSrc) {
+      const fragment = document.createDocumentFragment();
+
+      for (let i = 0; i < GRID_COUNT; i++) {
+        const hole = document.createElement("button");
+        hole.type = "button";
+        hole.className = "hole";
+        hole.setAttribute("aria-label", "地洞 " + (i + 1));
+
+        const mound = document.createElement("div");
+        mound.className = "hole-mound";
+
+        const visual = document.createElement("span");
+        visual.className = "hole-visual";
+        visual.setAttribute("aria-hidden", "true");
+
+        const mole = document.createElement("img");
+        mole.className = "mole";
+        mole.src = defaultSrc;
+        mole.alt = "人物头像";
+        mole.draggable = false;
+        mole.decoding = "async";
+
+        mound.appendChild(visual);
+        mound.appendChild(mole);
+        hole.appendChild(mound);
+
+        hole.addEventListener("click", () => {
+          if (!gameRunning) return;
+          if (currentUpIndex !== i) return;
+
+          updateScore(score + 1);
+          showHammer(hole);
+          showFloatScore(hole);
+          playExplosion(hole);
+          setMoleDown();
+
+          clearTimeout(moleHideTimer);
+          clearTimeout(nextMoleTimer);
+          nextMoleTimer = setTimeout(showRandomMole, randomInRange(120, 260));
+        });
+
+        fragment.appendChild(hole);
+      }
+
+      board.appendChild(fragment);
+      holes = Array.from(document.querySelectorAll(".hole"));
+    }
+
+    function createParticle(container, cx, cy, index, total) {
+      const p = document.createElement("span");
+      p.className = "particle";
+      const angle = (Math.PI * 2 * index) / total + Math.random() * 0.3;
+      const distance = randomInRange(26, 58);
+      const dx = Math.cos(angle) * distance + "px";
+      const dy = Math.sin(angle) * distance + "px";
+      const size = randomInRange(5, 10) + "px";
+      const dur = randomInRange(280, 500) + "ms";
+      const colors = ["#ffffff", "#fef08a", "#fb7185", "#f97316", "#60a5fa", "#22d3ee"];
+      const color = colors[randomInRange(0, colors.length - 1)];
+
+      p.style.setProperty("--x", cx + "px");
+      p.style.setProperty("--y", cy + "px");
+      p.style.setProperty("--dx", dx);
+      p.style.setProperty("--dy", dy);
+      p.style.setProperty("--size", size);
+      p.style.setProperty("--dur", dur);
+      p.style.setProperty("--color", color);
+      container.appendChild(p);
+    }
+
+    function playExplosion(hole) {
+      const imgEl = hole.querySelector(".mole");
+      hole.classList.add("hit");
+
+      const boom = document.createElement("div");
+      boom.className = "boom";
+      const shards = document.createElement("div");
+      shards.className = "shards";
+      shards.style.setProperty("--avatar", avatarUrlForCss(imgEl));
+
+      const flash = document.createElement("span");
+      flash.className = "flash";
+      boom.appendChild(flash);
+
+      const shockwave = document.createElement("span");
+      shockwave.className = "shockwave";
+      boom.appendChild(shockwave);
+
+      const mound = getMound(hole);
+      const rect = (mound || hole).getBoundingClientRect();
+      const cx = rect.width / 2;
+      const cy = rect.height * 0.48;
+      const particleCount = 24;
+      for (let n = 0; n < particleCount; n++) {
+        createParticle(boom, cx, cy, n, particleCount);
+      }
+
+      const shardMoves = [
+        { dx: -26, dy: -30, rot: -28 },
+        { dx: 30, dy: -26, rot: 35 },
+        { dx: -30, dy: 28, rot: -38 },
+        { dx: 28, dy: 32, rot: 30 }
+      ];
+      for (let i = 0; i < 4; i++) {
+        const part = document.createElement("span");
+        part.className = "shard shard-" + i;
+        part.style.setProperty("--dx", shardMoves[i].dx + "px");
+        part.style.setProperty("--dy", shardMoves[i].dy + "px");
+        part.style.setProperty("--rot", shardMoves[i].rot + "deg");
+        shards.appendChild(part);
+      }
+
+      const fxParent = mound || hole;
+      fxParent.appendChild(shards);
+      fxParent.appendChild(boom);
+      gameRoot.classList.remove("screen-shake");
+      void gameRoot.offsetWidth;
+      gameRoot.classList.add("screen-shake");
+
+      setTimeout(() => {
+        hole.classList.remove("hit");
+        shards.remove();
+        boom.remove();
+        gameRoot.classList.remove("screen-shake");
+      }, 420);
+    }
+
+    function attachImageFallback() {
+      board.addEventListener(
+        "error",
+        (e) => {
+          const target = e.target;
+          if (target.tagName === "IMG") {
+            target.src = placeholderDataUri("头像");
+          }
+        },
+        true
+      );
+    }
+
+    function loadImageWithFallbacks(primary, label) {
+      const list = [primary, primary.replace(/^\.\//, ""), new URL(primary.replace(/^\.\//, ""), location.href).href];
+      const tried = new Set();
+      const seq = list.filter((u) => {
+        if (tried.has(u)) return false;
+        tried.add(u);
+        return true;
+      });
+      return new Promise((resolve) => {
+        let i = 0;
+        function tryNext() {
+          if (i >= seq.length) {
+            resolve({ src: placeholderDataUri(label), ok: false });
+            return;
+          }
+          const src = seq[i++];
+          const img = new Image();
+          img.onload = () => resolve({ src, ok: true });
+          img.onerror = tryNext;
+          img.src = src;
+        }
+        tryNext();
+      });
+    }
+
+    async function initGame() {
+      const tasks = [
+        loadImageWithFallbacks(AVATAR_A, "A"),
+        loadImageWithFallbacks(AVATAR_B, "B")
+      ];
+      if (HAMMER_USE_IMAGE_PNG) tasks.push(preprocessHammer());
+      const results = await Promise.all(tasks);
+      const ra = results[0];
+      const rb = results[1];
+      loadedAvatarA = ra.src;
+      loadedAvatarB = rb.src;
+      avatarAOk = ra.ok;
+      avatarBOk = rb.ok;
+
+      const failParts = [];
+      if (!avatarAOk) failParts.push("头像A");
+      if (!avatarBOk) failParts.push("头像B");
+      if (failParts.length === 2) {
+        tipEl.textContent =
+          "两张头像都未找到：请将 avatar1.png、avatar2.png 与 index.html 放同一文件夹，或修改脚本里的 AVATAR_A / AVATAR_B。可选：CSS :root 里设置 --scene-bg-image: url(\"./bg.jpg\");";
+      } else if (failParts.length === 1) {
+        tipEl.textContent =
+          failParts[0] +
+          " 加载失败，已用占位图；另一张正常。请检查文件名与扩展名。点击「开始游戏」。";
+      } else {
+        tipEl.textContent = "头像已就绪，每次冒出随机显示 A / B。点击开始游戏。";
+      }
+
+      const defaultSrc = avatarAOk ? loadedAvatarA : loadedAvatarB;
+      createBoard(defaultSrc);
+      attachImageFallback();
+      updateTimerBar();
+      startBtn.addEventListener("click", startGame);
+    }
+
+    initGame();
+  </script>
+</body>
+</html>
